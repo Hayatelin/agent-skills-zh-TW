@@ -76,6 +76,15 @@ AI coding agent 寫程式的問題不是不會寫，是**沒有紀律**。它會
 
 ### Claude Code
 
+**方式一：plugin marketplace（最快）**
+
+```
+/plugin marketplace add Hayatelin/agent-skills-zh-TW
+/plugin install agent-skills-zh-TW@agent-skills-zh-TW
+```
+
+**方式二：手動複製**
+
 ```bash
 git clone https://github.com/Hayatelin/agent-skills-zh-TW.git
 cp -r agent-skills-zh-TW/skills/* ~/.claude/skills/
