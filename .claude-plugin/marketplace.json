@@ -1,7 +1,7 @@
 {
   "$schema": "https://anthropic.com/claude-code/marketplace.schema.json",
   "name": "agent-skills-zh-TW",
-  "description": "Agent Skills 繁體中文版：24 個給 AI coding agent 的正式工程 skill，涵蓋規格、規劃、實作、測試、審查到出貨。",
+  "description": "Agent Skills 繁體中文版：26 個給 AI coding agent 的正式工程 skill，涵蓋規格、規劃、實作、測試、審查到出貨。",
   "owner": {
     "name": "VictorLin",
     "url": "https://github.com/Hayatelin"
@@ -9,7 +9,7 @@
   "plugins": [
     {
       "name": "agent-skills-zh-TW",
-      "description": "Agent Skills 繁體中文版：24 個給 AI coding agent 的正式工程 skill，涵蓋規格、規劃、實作、測試、審查到出貨。",
+      "description": "Agent Skills 繁體中文版：26 個給 AI coding agent 的正式工程 skill，涵蓋規格、規劃、實作、測試、審查到出貨。",
       "source": "./",
       "category": "development"
     }

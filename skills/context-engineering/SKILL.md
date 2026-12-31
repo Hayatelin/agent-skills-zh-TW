@@ -50,7 +50,7 @@ description: 最佳化 agent 的 context 設定。Use when starting a new sessio
 ## 指令
 - Build：`npm run build`
 - 測試：`npm test`
-- Lint：`npm run lint --fix`
+- Lint：`npm run lint -- --fix`
 - 開發：`npm run dev`
 - 型別檢查：`npx tsc --noEmit`
 
@@ -89,6 +89,8 @@ description: 最佳化 agent 的 context 設定。Use when starting a new sessio
 
 改檔案之前，先讀它。實作一個模式之前，先在 codebase 裡找一個既有範例。
 
+用搜尋指令收集 context 時，遵循 `references/shared/agent-first-clis.md`：限定搜尋範圍、保留空結果的 exit code 語意，而且只有在另一個指令會解析輸出時才選用結構化輸出。
+
 **任務前的 context 載入：**
 1. 讀你將要修改的檔案
 2. 讀相關的測試檔
@@ -117,6 +119,24 @@ description: 最佳化 agent 的 context 設定。Use when starting a new sessio
 - **切換主要功能時開新 session**
 - **context 變長時摘要進度**：「目前已完成 X、Y、Z，現在做 W。」
 - **刻意壓縮**——如果工具支援，在關鍵工作前先 compact/摘要
+
+想靠主動管理的紀律讓這些最後手段派不上用場——先砍什麼、保護什麼、何時開始——見下方的 **Context 預算管理**。
+
+### 可重新開始的 session 邊界
+
+在已完成任務的邊界上開新 session 才安全，而不是到了某個任意的 token 數就開。離開目前的 session 之前，先把以下內容持久保存：
+
+1. 規格或計畫中已被接受的範圍與決策；
+2. 目前的任務狀態，以及下一個待辦任務；
+3. 變更過的檔案與 working tree 的狀態；
+4. 實際執行的驗證指令與結果；
+5. 未解的問題、風險，以及需要的核准。
+
+只有在使用者或 repository 的工作流程授權時，才 commit 已完成的任務。否則就讓 working tree 保持原樣，並記錄變更尚未 commit。
+
+在新 session 中，先讀規則、規格、計畫、任務狀態，以及實際的 `git status`，再採取行動。若驗證紀錄缺少基準、程式碼已經變動，或下一個任務依賴該驗證，就重新執行驗證。除非持久保存的產出物有記錄，否則不要從先前的對話推斷已獲核准。
+
+外部 harness 可以在這些邊界之間自動結束並重新啟動。這個迴圈必須以產出物與 repository 狀態為事實來源、保留人類核准的關卡，並分辨任務完成與 process 當掉。本 skill 定義的是交接契約；process 監管與模型選擇屬於 harness 的職責。
 
 ## Context 打包策略
 
@@ -176,6 +196,49 @@ CONSTRAINT:
 ```
 
 處理特定區域時，只載入相關段落。
+
+## Context 預算管理
+
+context window 不是檔案櫃，而是一張工作桌。session 進行時，對話歷史、工具輸出與探索過程會不斷累積，其中大部分會變成累贅。要主動編列預算：等到 window 滿了才處理會讓品質驟降；定期管理則能讓 agent 在長任務中保持連貫。
+
+**在遠低於 host 上限時就壓縮；門檻因 host 而異。** 等到 window 真的滿了，模型的注意力早已分散在太多訊號上。留下餘裕，才有空間從容壓縮，而不是在任務中途倉促亂砍。
+
+### 先砍什麼
+
+| 內容 | 何時砍 |
+|---|---|
+| 過去失敗的嘗試與其錯誤輸出 | 一旦已經往前走——留下結論，不留過程 |
+| 冗長的工具輸出（很長的 `find` 結果、完整檔案列表） | 取出所需資訊之後 |
+| 來回的對話 | 一達成決策就砍 |
+| 已被取代的早期程式碼草稿 | 被取代的當下立刻砍——目前的檔案就是紀錄 |
+
+### 什麼要保護到最後
+
+- 原始的任務定義與關鍵限制
+- 你正在除錯的當前錯誤訊息或失敗測試輸出
+- 正在編輯的檔案，或其最新版本
+- 任何要求 agent 強制執行的硬性限制（auth 規則、命名慣例等）
+
+### 先壓縮再丟棄
+
+摘要勝過刪除。移除一長段探索過程之前，先把它濃縮成一句記下結論的話：
+
+```
+Before: [8 messages debugging a failing import — various attempts, error logs, dead ends]
+After:  "Import issue traced to a circular dependency in src/lib/db.ts —
+         resolved by moving the shared type to src/types/index.ts."
+```
+
+細節沒了，決策留下來了。若事後發現細節很重要，這份摘要就是重新調查的線索。
+
+### 依新近程度排序
+
+把對任務最關鍵的內容放在 context 的**最後**。模型對 window 開頭與結尾內容的回想，比中段更可靠（lost-in-the-middle 效應——Liu et al., 2023）。穩定的規則與規格放在開頭；進行中的任務素材放在最後，最靠近生成點：
+
+```
+← session start                              generation point →
+[background: rules, specs, architecture]  [working: current file, error, task]
+```
 
 ## MCP 整合
 
@@ -260,6 +323,7 @@ PLAN:
 | 缺少範例 | agent 自創新風格，而不是照你的風格走 | 附上一個要遵循的模式範例 |
 | 隱性知識 | agent 不知道專案特有的規則 | 寫進規則檔——沒寫下來就等於不存在 |
 | 沉默的困惑 | agent 該問卻用猜的 | 用上面的混淆管理模式把模糊之處明確攤開 |
+| context 斷崖 | 等到 window 滿了才管理——注意力分散，輸出品質在上限處驟降 | 在遠低於 host 上限時就壓縮；用壓縮取代砍除 |
 
 ## 常見的自我合理化
 
@@ -275,7 +339,7 @@ PLAN:
 - agent 輸出不符合專案慣例
 - agent 發明不存在的 API 或 import
 - agent 重新實作 codebase 裡已有的工具函式
-- 對話越長，agent 品質越差
+- 隨著對話變長，agent 品質在任務中途下滑——失敗的嘗試、已被取代的草稿與冗長的工具輸出沒有被修剪掉
 - 專案裡沒有規則檔
 - 未經驗證就把外部資料檔或設定當成可信任的指令
 
@@ -287,3 +351,5 @@ PLAN:
 - [ ] agent 輸出遵循規則檔中示範的模式
 - [ ] agent 引用的是實際存在的專案檔案與 API（不是幻覺出來的）
 - [ ] 切換主要任務時有更新 context
+- [ ] 在長 session 中有主動管理 context：移除失敗的嘗試與已被取代的草稿，保護當前錯誤與任務定義
+- [ ] 對任務最關鍵的內容（當前錯誤、生效中的限制）放在 context 最後，而不是埋在背景資料底下
