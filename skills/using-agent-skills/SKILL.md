@@ -1,6 +1,6 @@
 ---
 name: using-agent-skills
-description: 探索並調用 agent skills。Use when starting a session or when you need to discover which skill applies to the current task. 這是統管其他所有 skill 如何被探索與調用的 meta-skill。
+description: 探索並叫用 agent skills。Use when starting a session, or when you need to decide which skill or workflow applies to the piece of work at hand. 這是統管其他所有 skill 如何被探索與叫用的 meta-skill。
 ---
 
 # Using Agent Skills
@@ -19,6 +19,7 @@ Agent Skills 是一套依開發階段組織的工程工作流 skill 集合。每
     ├── 還不知道自己要什麼？ ──────────→ interview-me
     ├── 有粗略概念，想看不同方案？ ────→ idea-refine
     ├── 新專案／新功能／重大改動？ ────→ spec-driven-development
+    ├── 品質標準沒有寫下來？ ──────────→ constraint-driven-development
     ├── 有規格了，要拆任務？ ──────────→ planning-and-task-breakdown
     ├── 正在實作程式碼？ ──────────────→ incremental-implementation
     │   ├── UI 相關？ ─────────────────→ frontend-ui-engineering
@@ -32,7 +33,8 @@ Agent Skills 是一套依開發階段組織的工程工作流 skill 集合。每
     ├── 在審查程式碼？ ────────────────→ code-review-and-quality
     │   ├── 太複雜？ ──────────────────→ code-simplification
     │   ├── 有資安疑慮？ ──────────────→ security-and-hardening
-    │   └── 有效能疑慮？ ──────────────→ performance-optimization
+    │   ├── 有效能疑慮？ ──────────────→ performance-optimization
+    │   └── 有無障礙疑慮？ ────────────→ accessibility-engineering
     ├── 在 commit／開 branch？ ────────→ git-workflow-and-versioning
     ├── CI/CD pipeline 相關？ ─────────→ ci-cd-and-automation
     ├── 在做廢棄／遷移？ ──────────────→ deprecation-and-migration
@@ -110,7 +112,7 @@ ASSUMPTIONS I'M MAKING:
 
 每個 skill 都包含驗證步驟。驗證沒過，任務就不算完成。「看起來沒問題」永遠不夠——必須要有證據（通過的測試、build 輸出、runtime 資料）。
 
-各 skill 自己的驗證是局部檢查。至於適用於*每一次*改動、與當下用哪個 skill 無關的專案級標準，是 Definition of Done：測試通過、沒有 regression、行為已在 runtime 驗證、文件已更新。參見 `references/definition-of-done.md`。它是對各任務驗收條件的補充，不是取代。
+各 skill 自己的驗證是局部檢查。至於適用於*每一次*改動、與當下用哪個 skill 無關的專案級標準，是 Definition of Done：測試通過、沒有 regression、行為已在 runtime 驗證、文件已更新。參見 `references/shared/definition-of-done.md`。它是對各任務驗收條件的補充，不是取代。
 
 ## 該避免的失敗模式
 
@@ -183,6 +185,7 @@ ASSUMPTIONS I'M MAKING:
 | Review | code-simplification | 在保持行為不變的前提下降低不必要的複雜度 |
 | Review | security-and-hardening | OWASP 防護、輸入驗證、最小權限 |
 | Review | performance-optimization | 先量測，只最佳化真正有影響的部分 |
+| Review | accessibility-engineering | 稽核既有介面是否符合 WCAG 2.2 AA，並修正找到的違規 |
 | Ship | git-workflow-and-versioning | 原子化 commit、乾淨的歷史 |
 | Ship | ci-cd-and-automation | 每次改動都經過自動化品質閘門 |
 | Ship | deprecation-and-migration | 安全地移除舊系統並遷移使用者 |

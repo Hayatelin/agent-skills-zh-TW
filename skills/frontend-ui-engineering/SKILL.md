@@ -17,6 +17,10 @@ description: 打造 production 品質、無障礙、響應式的使用者介面�
 - 加入互動或狀態管理
 - 修復視覺或 UX 問題
 
+## 用專案現有的工具驗證
+
+執行專案自己的測試、型別檢查或 lint 指令。不要只為了檢查自己的成果，就安裝框架、test runner 或型別檢查器；如果專案一個都沒有，就對照[驗證](#驗證)清單審查程式碼，並說明哪些項目你無法執行。
+
 ## 元件架構
 
 ### 檔案結構
@@ -79,20 +83,20 @@ export function TaskItem({ task, onToggle, onDelete }: TaskItemProps) {
 ```tsx
 // Container：負責資料
 export function TaskListContainer() {
-  const { tasks, isLoading, error } = useTasks();
+  const { tasks, isLoading, error, refetch, toggleTask, deleteTask } = useTasks();
 
   if (isLoading) return <TaskListSkeleton />;
   if (error) return <ErrorState message="Failed to load tasks" retry={refetch} />;
   if (tasks.length === 0) return <EmptyState message="No tasks yet" />;
 
-  return <TaskList tasks={tasks} />;
+  return <TaskList tasks={tasks} onToggle={toggleTask} onDelete={deleteTask} />;
 }
 
 // Presentation：負責渲染
-export function TaskList({ tasks }: { tasks: Task[] }) {
+export function TaskList({ tasks, onToggle, onDelete }: { tasks: Task[] } & Pick<TaskItemProps, 'onToggle' | 'onDelete'>) {
   return (
     <ul role="list" className="divide-y">
-      {tasks.map(task => <TaskItem key={task.id} task={task} />)}
+      {tasks.map(task => <TaskItem key={task.id} task={task} onToggle={onToggle} onDelete={onDelete} />)}
     </ul>
   );
 }
@@ -114,6 +118,17 @@ Global store (Zustand, Redux)    → 全 app 共享的複雜 client 狀態
 **避免 prop drilling 超過 3 層。** 如果 props 一路穿過根本用不到它們的元件，就該引入 context 或重整元件樹。
 
 ## 遵循設計系統
+
+### 以參考案例引導 UI 品質
+
+當產品需要鮮明的視覺方向時，先蒐集證據，再選擇版面：
+
+1. 搜尋可信的參考案例目錄，或使用產品團隊提供的參考案例。
+2. 研究兩三個相關畫面。記錄它們在層級、密度、導覽、控制項、響應式行為與互動狀態上的決策。
+3. 實作之前，把這些決策整理成一份簡短的設計契約。寫明這個畫面的任務、主要動作、必要狀態、響應式規則，以及要拒絕的模式。
+4. 用產品自己的元件、token、內容與視覺語言，重建其中有用的結構。絕不要複製其他產品的品牌識別、專有文字、圖像或一模一樣的版面。
+
+把參考案例當證據，不要當範本。如果沒有參考案例可用，就把假設記錄下來，並對照產品既有的設計系統驗證成果。
 
 ### 避開 AI 美學
 
@@ -165,6 +180,8 @@ small → 次要/輔助文字
 ## 無障礙（WCAG 2.1 AA）
 
 每個元件都必須符合以下標準：
+
+選單、dialog、tabs、listbox 與 combobox，要完全依照 [WAI-ARIA APG 模式](https://www.w3.org/WAI/ARIA/apg/patterns/)實作。
 
 ### 鍵盤導覽
 
@@ -223,7 +240,7 @@ function Dialog({ isOpen, onClose }: DialogProps) {
 
 ```tsx
 // 不要顯示空白畫面
-function TaskList({ tasks }: { tasks: Task[] }) {
+function TaskList({ tasks, onCreateTask }: { tasks: Task[]; onCreateTask: () => void }) {
   if (tasks.length === 0) {
     return (
       <div role="status" className="text-center py-12">
@@ -261,7 +278,7 @@ function TaskList({ tasks }: { tasks: Task[] }) {
 // Skeleton 載入（內容區不要用 spinner）
 function TaskListSkeleton() {
   return (
-    <div className="space-y-3" aria-busy="true" aria-label="Loading tasks">
+    <div className="space-y-3" role="status" aria-busy="true" aria-label="Loading tasks">
       {Array.from({ length: 3 }).map((_, i) => (
         <div key={i} className="h-12 bg-muted animate-pulse rounded" />
       ))}
@@ -279,8 +296,9 @@ function useToggleTask() {
       await queryClient.cancelQueries({ queryKey: ['tasks'] });
       const previous = queryClient.getQueryData(['tasks']);
 
-      queryClient.setQueryData(['tasks'], (old: Task[]) =>
-        old.map(t => t.id === taskId ? { ...t, done: !t.done } : t)
+      // 清單載入完成前 `old` 是 undefined；這裡若出錯，請求就不會送出
+      queryClient.setQueryData(['tasks'], (old?: Task[]) =>
+        old?.map(t => t.id === taskId ? { ...t, done: !t.done } : t)
       );
 
       return { previous };
@@ -288,13 +306,16 @@ function useToggleTask() {
     onError: (_err, _taskId, context) => {
       queryClient.setQueryData(['tasks'], context?.previous);
     },
+    // mutation 結束後（不論成敗）重新抓取：onMutate 取消了所有進行中的抓取，而
+    // 清單最後該顯示的是伺服器上的那份資料，不是預先猜測的結果
+    onSettled: () => queryClient.invalidateQueries({ queryKey: ['tasks'] }),
   });
 }
 ```
 
 ## 延伸閱讀
 
-詳細的無障礙要求與測試工具，見 `references/accessibility-checklist.md`。
+詳細的無障礙要求與測試工具，見 `references/shared/accessibility-checklist.md`。
 
 ## 常見的合理化說詞
 
@@ -317,12 +338,13 @@ function useToggleTask() {
 
 ## 驗證
 
-UI 建好之後：
+UI 建好之後，能檢查的就用專案自己的工具檢查，其餘對照這份清單審查。不要只為了驗證就新增相依套件或安裝工具鏈；說明哪些檢查你無法執行。
 
 - [ ] 元件渲染時 console 沒有錯誤
 - [ ] 所有互動元素都能用鍵盤操作（用 Tab 走一遍整頁）
 - [ ] 螢幕閱讀器能傳達頁面的內容與結構
 - [ ] 響應式：在 320px、768px、1024px、1440px 都正常
-- [ ] 載入、錯誤、空狀態全都有處理
+- [ ] 載入、空、錯誤、成功與權限狀態，凡適用者都有處理
 - [ ] 遵循專案的設計系統（間距、色彩、字體排印）
+- [ ] 渲染出來的成果通過最後一道 UI 專屬的完工關卡審查
 - [ ] 開發工具或 axe-core 沒有無障礙警告

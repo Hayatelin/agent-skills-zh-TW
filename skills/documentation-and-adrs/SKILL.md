@@ -1,6 +1,6 @@
 ---
 name: documentation-and-adrs
-description: 記錄決策與文件。Use when making architectural decisions, changing public APIs, shipping features, or when you need to record context that future engineers and agents will need to understand the codebase.
+description: 記錄決策與文件，並偵測文件是否已偏離它所描述的程式碼。Use when you need to document an architecture decision (ADR) or the reasoning behind a design choice, when changing public APIs, shipping features, when docs may be stale or out of sync with the code they describe, when working out which module docs are still accurate, or when setting up a check so docs cannot silently go out of date again.
 ---
 
 # 文件與 ADR
@@ -51,7 +51,7 @@ ADR 存放在 `docs/decisions/`，採循序編號（除非專案已使用其他�
 # ADR-001：主資料庫採用 PostgreSQL
 
 ## 狀態
-Accepted | Superseded by ADR-XXX | Deprecated
+Proposed | Accepted | Superseded by ADR-XXX | Deprecated
 
 ## 日期
 2025-01-15
@@ -111,8 +111,9 @@ PROPOSED → ACCEPTED →（SUPERSEDED 或 DEPRECATED）
 counter += 1;
 
 // 好：解釋不明顯的意圖
-// rate limit 採滑動視窗——在視窗邊界重置計數器，
-// 而非固定排程，以防止在視窗交界處的突發攻擊
+// rate limit 採固定視窗：前一個視窗過期後的第一個請求才開啟新視窗，
+// 而非依時鐘排程。已知缺口：client 可以在重置前一刻用完
+// 全部額度，重置後又立刻再用一次（瞬間 2 倍）
 if (now - windowStart > WINDOW_SIZE_MS) {
   counter = 0;
   windowStart = now;
@@ -256,6 +257,35 @@ paths:
 - **ADR**——幫助 agent 理解過去為何這樣決策（避免重新決策一次）
 - **行內地雷註記**——防止 agent 掉進已知的坑
 
+## 文字審查
+
+檢查完技術內容之後，站在實際使用者的角度審查文字。措辭更清楚，不代表可以改變決策或它的限制。
+
+1. 標出編輯後必須留存的細節：名稱、數字與單位、指令、路徑、連結、條件、取捨，以及不確定之處。對照手邊可得的程式碼與決策脈絡逐一檢查；凡是你無法證實的，都要標記出來。
+2. 把套話開場、宣傳式形容詞與重複的摘要，換成讀者需要的具體資訊。不要用杜撰的例子或更強的保證，去取代沒有根據的主張。保留必要的技術性重複，以及專案既有的術語。
+3. 把編輯後的文件和原文及其來源互相比對。補回任何遺失的限定詞或但書，確認指令與程式碼範例仍如文件所述運作；遇到尚未解決的事實問題，要說明清楚，而不是把它潤飾掉。
+
+## 文件偏離（Documentation Drift）
+
+一份寫下當時正確的文件，在程式碼往前走之後，讀起來仍然很權威。當文件可能過時的時候，要依版本控制來判斷，而不是看文件的語氣有多篤定：
+
+```bash
+code=$(git log -1 --format=%H -- src/rate-limiter.js)
+doc=$(git log -1 --format=%H -- docs/rate-limiter.md)
+shallow=$(git rev-parse --git-path shallow)
+if [ -z "$code" ] || [ -z "$doc" ]; then echo "can't tell: no commit touches one of the paths"
+elif [ -f "$shallow" ] && grep -qx -e "$code" -e "$doc" "$shallow"; then
+  echo "can't tell: shallow boundary commit, older history was not fetched"
+elif [ "$code" = "$doc" ]; then echo "current: changed together"
+elif git merge-base --is-ancestor "$doc" "$code"; then echo "stale: code changed after the doc"
+elif git merge-base --is-ancestor "$code" "$doc"; then echo "current: doc changed after the code"
+else echo "can't tell"; fi
+```
+
+沒有先後順序的歷史（分歧的分支、rebase、被 shallow 邊界切開的一對 commit）代表「無法判斷」（can't tell）。照實說；絕不要回報成最新。shallow clone 會在它的邊界上失準，因為 git 把抓到的最舊 commit 當成根：凡是最後一次變更落在切點以下的路徑，都會解析到那個 commit，於是兩個這樣的路徑比起來相等，檢查就對從未一起變動過的檔案回報「current: changed together」。用 `--depth 1` 時，這個邊界就是最新的 commit，所以每個路徑都會解析到它。當兩個 commit 都比邊界新時，這項檢查讀取的內容沒有任何部分被切掉，正常的答案仍然成立，所以不要只因為 clone 是 shallow 就放棄判斷。CI checkout 預設就是 shallow，所以當答案很重要時，先取得完整歷史（`git fetch --unshallow`）再回答。兩個空的結果——路徑被改名、打錯字、檔案未追蹤——同樣不能當作一起變更過的證據。
+
+修正一份附有變更紀錄的文件時，要追加一筆有日期的條目，說明為什麼改。絕不要改寫或合併先前的條目：git 會保留舊文字，但變更紀錄是那些理由的唯一紀錄。
+
 ## 常見的自我合理化
 
 | 合理化說法 | 現實 |
@@ -265,6 +295,7 @@ paths:
 | 「沒人看文件」 | agent 會看。未來的工程師會看。三個月後的你自己也會看。 |
 | 「ADR 是額外負擔」 | 花 10 分鐘寫的 ADR，能省下六個月後為同一個決策吵兩小時。 |
 | 「註解會過時」 | 寫「為什麼」的註解很穩定。寫「什麼」的註解才會過時——所以只寫前者。 |
+| 「既然都打開了，我順便整理一下變更紀錄」 | git 保存舊文字；變更紀錄保存理由。改寫它會毀掉這些推理的唯一一份副本，而且什麼也沒保住。 |
 
 ## 警訊
 
@@ -275,6 +306,8 @@ paths:
 - 放了好幾週的 TODO 註解
 - 有重大架構選擇的專案卻沒有任何 ADR
 - 文件只是複述程式碼，而非解釋意圖
+- 變更紀錄被改寫，而不是往後追加
+- 無法判定文件與其程式碼的 commit 先後順序，卻把文件說成是最新的
 
 ## 驗證
 
@@ -286,3 +319,6 @@ paths:
 - [ ] 已知地雷在關鍵位置有行內註記
 - [ ] 沒有殘留註解掉的程式碼
 - [ ] 規則檔（CLAUDE.md 等）保持最新且準確
+- [ ] 文字編輯保留了來源細節、決策取捨與限定詞，沒有加入缺乏根據的保證
+- [ ] 變更紀錄是往後追加，不是改寫
+- [ ] 無法判定是否過時的文件，回報為「無法判斷」，而不是最新

@@ -81,9 +81,9 @@ description: 最佳化 agent 的 context 設定。Use when starting a new sessio
 
 開始做一個功能時，載入規格中相關的段落。若只有一節適用，不要載入整份規格。
 
-**有效：**「這是我們規格裡的身分驗證章節：[auth 規格內容]」
+**有效：** 「這是我們規格裡的身分驗證章節：[auth 規格內容]」
 
-**浪費：**「這是我們整份 5000 字的規格：[完整規格]」（但其實只在做 auth）
+**浪費：** 「這是我們整份 5000 字的規格：[完整規格]」（但其實只在做 auth）
 
 ### 第 3 層：相關原始碼檔案
 
@@ -108,7 +108,7 @@ description: 最佳化 agent 的 context 設定。Use when starting a new sessio
 
 測試失敗或 build 壞掉時，把具體的錯誤餵回給 agent：
 
-**有效：**「測試失敗，錯誤為：`TypeError: Cannot read property 'id' of undefined at UserService.ts:42`」
+**有效：** 「測試失敗，錯誤為：`TypeError: Cannot read property 'id' of undefined at UserService.ts:42`」
 
 **浪費：** 只有一個測試失敗，卻把整份 500 行的測試輸出全部貼上。
 

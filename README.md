@@ -42,7 +42,7 @@ AI coding agent 寫程式的問題不是不會寫，是**沒有紀律**。它會
 |---|---|
 | `incremental-implementation` | 一次只做一片，做完就驗證 |
 | `test-driven-development` | 紅燈—綠燈—重構，強制執行 |
-| `source-driven-development` | 從既有程式碼推導，不憑空想像 |
+| `source-driven-development` | 實作決策以官方文件為依據，並附出處 |
 | `doubt-driven-development` | 對自己的假設保持懷疑 |
 | `api-and-interface-design` | 介面設計規範 |
 | `frontend-ui-engineering` | 前端工程實務 |
@@ -135,7 +135,7 @@ cp -r agent-skills-zh-TW/skills/test-driven-development ~/.claude/skills/
 
 ## 關於這個繁中版
 
-**完整翻譯，沒有摘要。** 26 個 skill 共 30 個翻譯檔、約 8000 行，逐行對照翻譯，章節數、表格數、程式碼區塊數與各自對應版本的原文一致（見下方「版本對應」）。
+**完整翻譯，沒有摘要。** 26 個 skill 共 30 個翻譯檔、約 8000 行，逐行對照翻譯，章節數、表格數、程式碼區塊數與對應版本的原文一致（見下方「版本對應」）。
 
 **中英夾雜是刻意的。** 台灣工程圈本來就這樣講話。「review 這個 PR」比「審查這個合併請求」自然，`commit`、`merge`、`deploy`、`lint`、`build` 這類詞保留英文；「相依套件」、「重構」、「非同步」這類有穩定中譯的則用中文。全篇術語一致。
 
@@ -149,23 +149,11 @@ cp -r agent-skills-zh-TW/skills/test-driven-development ~/.claude/skills/
 
 ## 版本對應
 
-全 repo 原本對應原版 [`ff2df4c`](https://github.com/addyosmani/agent-skills/commit/ff2df4c07e7836a092ed28e1e9b42f4d6009280c)（2026-07-24）。2026-12-31 只把下面這 7 個 skill 同步到原版 [`abeb209c`](https://github.com/addyosmani/agent-skills/commit/abeb209c43eb9fff62ab078d48c16d8d11d6257c)（2026-12-29），其餘 19 個仍是 7 月版。最新內容請看[原版](https://github.com/addyosmani/agent-skills)。
-
-| 同步到 `abeb209c` 的 skill | 狀態 |
-|---|---|
-| `security-and-hardening` | 更新 |
-| `performance-optimization` | 更新 |
-| `spec-driven-development` | 更新 |
-| `context-engineering` | 更新 |
-| `api-and-interface-design` | 更新 |
-| `constraint-driven-development` | 新增 |
-| `accessibility-engineering` | 新增 |
+26 個 skill 都對應原版 [`abeb209c`](https://github.com/addyosmani/agent-skills/commit/abeb209c43eb9fff62ab078d48c16d8d11d6257c)（2026-12-29）。第一版翻的是 [`ff2df4c`](https://github.com/addyosmani/agent-skills/commit/ff2df4c07e7836a092ed28e1e9b42f4d6009280c)（2026-07-24）；2026-12-31 同步 7 個（含新增的 `constraint-driven-development`、`accessibility-engineering`），2027-01-01 同步其餘 19 個。之後原版有更新時，這裡不一定馬上跟上，最新內容請看[原版](https://github.com/addyosmani/agent-skills)。
 
 [`references/`](references/) 是原版 `abeb209c` 的英文原文，沒有翻譯。為了讓單獨複製一個 skill 也找得到檔案，各 skill 的 `references/`（或 `references/shared/`）裡另外放了它會用到的那幾份，內容和根目錄的相同。`security-and-hardening` 的 `hardening-patterns.md` 與 `performance-optimization` 的 `optimization-patterns.md` 也是英文原文；`constraint-driven-development` 的 `floor-guard.md` 則有翻譯。
 
 原版的 `agents/`（審查用的 persona）與 `commands/`（`/build`、`/review` 等指令）沒有收錄，skill 裡提到它們的地方請到原版查看。
-
-`spec-driven-development` 提到的「任務清單目標」，定義在原版新版的 `planning-and-task-breakdown`，本 repo 尚未同步，請用預設的 `tasks/todo.md`。
 
 ---
 

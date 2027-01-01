@@ -76,7 +76,7 @@ logger.warn({
 | `info` | 重要的業務事件（下單、工作完成） | 無 |
 | `debug` | 診斷細節 | 正式環境預設關閉 |
 
-**Correlation ID 是強制的。**在系統邊界產生（或接受）一個 request ID，附加到每一行日誌、每個 span、每次對外呼叫。沒有它，你無法從交錯的日誌中重建出單一請求：
+**Correlation ID 是強制的。** 在系統邊界產生（或接受）一個 request ID，附加到每一行日誌、每個 span、每次對外呼叫。沒有它，你無法從交錯的日誌中重建出單一請求：
 
 ```typescript
 // Express：每個請求一個 child logger，ID 向下游傳遞
@@ -88,7 +88,22 @@ app.use((req, res, next) => {
 });
 ```
 
-**絕不記錄 secret、token、密碼或完整 PII。**這是 `security-and-hardening` skill 的硬規則——遙測管線是經典的資料外洩路徑。用欄位 allowlist；不要整包 request body 都記。
+**當多個進入點寫進同一份日誌時，要標明進入點。** Correlation ID 辨識的是某一次執行；它不會說明是哪條程式路徑啟動了這次執行。同一個工作由排程器、重播 endpoint 和手動 CLI 執行觸發時，會在同一個 sink 裡產生無法區分的日誌行，於是要判斷某一行的來源，只能退回排除法——交叉比對排程器的歷史紀錄、process table、部署日誌——而這套推論只在那些外部紀錄碰巧還在的時候才成立。在執行開始的地方就蓋上進入點，放在 correlation ID 旁邊，並用同樣的方式傳遞兩者：
+
+```typescript
+// 所有進入點共用一個 helper：這次執行專屬的 logger 同時帶著兩個欄位。
+// 用 `entryPoint`，不用 `source`——ECS 把 `source.*` 保留給網路欄位。
+export const runLog = (entryPoint: 'scheduler' | 'replay_endpoint' | 'cli', runId: string) =>
+  logger.child({ entryPoint, requestId: runId });
+
+// 排程器 tick           -> runLog('scheduler', crypto.randomUUID())
+// POST /jobs/:id/replay -> runLog('replay_endpoint', req.id)
+// CLI 呼叫              -> runLog('cli', process.env.RUN_ID ?? crypto.randomUUID())
+```
+
+兩個欄位都必須跨越與 correlation ID 相同的邊界——佇列 metadata、HTTP header——否則 worker 會自己重新推導進入點，也就是用猜的。只是和某個進入點相關的欄位是線索，不是歸因：任何能觸發這個工作的東西，都能產生一樣的欄位值。
+
+**絕不記錄 secret、token、密碼或完整 PII。** 這是 `security-and-hardening` skill 的硬規則——遙測管線是經典的資料外洩路徑。用欄位 allowlist；不要整包 request body 都記。
 
 ### 4. Metrics
 
@@ -107,7 +122,7 @@ const httpDuration = new Histogram({
 });
 ```
 
-**Cardinality 是這裡的失敗模式。**每個獨特的標籤組合都是一條獨立的 time series。標籤必須來自小而固定的集合（route template、status class、provider 名稱）。絕不要拿 user ID、原始 URL、錯誤訊息這類沒有上界的值當標籤——那些屬於 logs 和 traces。
+**Cardinality 是這裡的失敗模式。** 每個獨特的標籤組合都是一條獨立的 time series。標籤必須來自小而固定的集合（route template、status class、provider 名稱）。絕不要拿 user ID、原始 URL、錯誤訊息這類沒有上界的值當標籤——那些屬於 logs 和 traces。
 
 ```
 OK as label:    route="/api/tasks/:id"   status_class="5xx"   provider="stripe"
@@ -149,10 +164,28 @@ queue age > 10 min               disk at 70%
 
 每建立一個告警都要遵守：
 
-1. **必須可行動。**如果回應是「不用理，它會自己好」，就刪掉這個告警。
+1. **必須可行動。** 如果回應是「不用理，它會自己好」，就刪掉這個告警。
 2. **連結到 runbook**——就算只有三行：這代表什麼、第一個要跑的查詢、升級（escalation）路徑。
 3. **閾值與持續時間**要有 SLO 或歷史資料背書，不是憑感覺。
 4. 只用兩種嚴重度：**page**（影響使用者，立刻處理）與 **ticket**（劣化，本週處理）。第三層會變成噪音，訓練大家忽略一切。
+
+#### 撰寫 Runbook
+
+上面的規則 2 要求每個告警都連結到 runbook。Runbook 的工作是回答三個問題，而且不需要讀的人動腦：發生了什麼、先檢查什麼、如果那樣沒解決要找誰。存放在 `docs/runbooks/`，以告警名稱命名。
+
+**最低可用的 runbook（三行）：**
+
+```markdown
+# Runbook: High Error Rate on /api/tasks
+**Means:** DB 連線池很可能已耗盡，或是一次有問題的部署。
+**First check:** `SELECT count(*) FROM pg_stat_activity WHERE backend_type = 'client backend';`
+  — 若 count > pool 上限，見 Step 2。（換成你的資料庫的對應寫法。）
+**Escalate to:** #db-oncall 或工程 on-call 輪值。
+```
+
+**何時該擴充到三行以上：** 只有在光靠第一項檢查不足以做決定時，才增加步驟。一份涵蓋三種最常見原因的五步驟 runbook，勝過一份涵蓋每個邊界情況、卻只被草草掃過的二十步驟文件。
+
+**讓 runbook 保持最新。** 每次用到 runbook 的 incident，結案時都要一併更新它——過時的 runbook 會建立虛假的信心。如果某個步驟有錯或有缺，先修好它，再把 incident 標記為已解決。
 
 ### 7. 驗證遙測本身
 
@@ -180,6 +213,7 @@ queue age > 10 min               disk at 70%
 - 帶重試、佇列或外部呼叫的功能 PR，卻沒有任何新遙測
 - 用字串插值而非結構化欄位組出來的日誌
 - 沒有 correlation/request ID——每行日誌都是孤兒
+- 同一條日誌流由排程器、webhook 和手動執行共同寫入，卻沒有欄位標明每一行是哪個產生的
 - metric 標籤裡有 user ID、原始 URL 或錯誤訊息文字（cardinality 炸彈）
 - 延遲只追平均值、沒有百分位數
 - 每天都響、被 acknowledge 掉卻沒人行動的告警
@@ -193,6 +227,7 @@ queue age > 10 min               disk at 70%
 
 - [ ] 這個功能的 on-call 問題已寫下，且每個訊號都對應其中一題
 - [ ] 所有日誌輸出都是結構化的（JSON），事件名稱穩定、每行都有 correlation ID
+- [ ] 每個由多個進入點寫入的日誌 sink 都帶有進入點欄位，在執行開始的地方設定，並隨 correlation ID 一起傳遞，而不是在下游推斷
 - [ ] 任何日誌行都沒有 secret、token 或未遮罩的 PII（抽查實際輸出）
 - [ ] 每個新 endpoint、每個外部相依都有 RED metrics，且標籤集合有上界
 - [ ] 延遲是直方圖；p95/p99 可查詢
@@ -200,4 +235,4 @@ queue age > 10 min               disk at 70%
 - [ ] 每個新告警都是症狀導向、附 runbook 連結、且實際觸發測試過一次
 - [ ] 在 staging 誘發的故障能只靠遙測定位，不必讀原始碼
 
-想看本清單的速覽版（含上線前的儀器化把關），見 `references/observability-checklist.md`。
+想看本清單的速覽版（含上線前的儀器化把關），見 `references/shared/observability-checklist.md`。

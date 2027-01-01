@@ -1,6 +1,6 @@
 ---
 name: deprecation-and-migration
-description: 管理淘汰（deprecation）與遷移（migration）。Use when removing old systems, APIs, or features. Use when migrating users from one implementation to another. Use when deciding whether to maintain or sunset existing code.
+description: 管理淘汰（deprecation）與遷移（migration）。Use when removing old systems, APIs, or features. Use when migrating users from one implementation to another. Use when migrating a database schema in production, such as renaming or dropping a column without downtime (expand/contract). Use when deciding whether to maintain or sunset existing code.
 ---
 
 # 淘汰與遷移
@@ -88,7 +88,7 @@ description: 管理淘汰（deprecation）與遷移（migration）。Use when re
 ### 遷移指南
 1. 把 `import { client } from 'old-service'` 換成 `import { client } from 'new-service'`
 2. 更新設定（見下方範例）
-3. 執行遷移驗證腳本：`npx migrate-check`
+3. 執行遷移驗證腳本：`<你的遷移檢查指令>`
 ```
 
 ### 步驟 3：漸進式遷移
@@ -145,6 +145,11 @@ class LegacyTaskService implements OldTaskAPI {
     const task = this.newService.findById(String(id));
     return this.toOldFormat(task);
   }
+
+  // 把新的資料結構轉譯回舊消費端預期的樣子
+  private toOldFormat(task: Task): OldTask {
+    return { id: Number(task.id), title: task.title, done: task.status === 'done' };
+  }
 }
 ```
 
@@ -157,7 +162,7 @@ function getTaskService(userId: string): TaskService {
   if (featureFlags.isEnabled('new-task-service', { userId })) {
     return new NewTaskService();
   }
-  return new LegacyTaskService();
+  return new OldTaskService();
 }
 ```
 
@@ -178,13 +183,13 @@ nullable，與舊欄位      應用程式對新舊欄位      舊欄位時，在
 2. **雙寫。** 應用程式在每次 insert/update 同時寫入 `name` 與 `full_name`。部署。
 3. **回填。** 分批把既有資料列的 `name → full_name` 複製過去，避免鎖表。
 4. **切換讀取。** 讓應用程式改讀 `full_name`，但繼續雙寫。部署並觀察一段時間。
-5. **Contract。** 停止寫入 `name`，然後——在*之後另一次獨立的*部署中——刪除該欄位。
+5. **Contract。** 停止寫入 `name`，然後——在*之後另一次獨立的*部署中——刪除該欄位。如果 `name` 是 `NOT NULL`，要在應用程式停止寫入之前先把它改成 nullable；否則在刪除欄位之前，每一次 insert 都會失敗。
 
-每一步都能獨立部署、獨立回復：如果步驟 4 出狀況，把程式碼滾回去，`full_name` 依然持續被寫入。把每個階段當成一片薄薄的垂直切片來做——見 `incremental-implementation` skill。
+步驟 1–4 都能獨立部署、獨立回復：如果步驟 4 出狀況，把程式碼滾回去，`full_name` 依然持續被寫入。步驟 5 則不行：應用程式停止寫入 `name` 之後才寫入的資料列，在該欄位沒有值，而刪除欄位會把其餘的值也一併刪掉。把每個階段當成一片薄薄的垂直切片來做——見 `incremental-implementation` skill。
 
 **規則：**
 - **先加後刪，破壞性操作單獨進行。** 新增（新的 nullable 欄位、新表、新索引）在任何部署裡都安全；刪除與改名要等到沒有程式碼引用舊結構*之後*，用自己獨立的部署進行。
-- **每個 migration 都要有測過的 down path。** 無法反轉的 migration 就是無法回滾的部署。merge 前先把 `down` 寫好並實際跑過。
+- **每個 migration 都要有測過的 down path。** 無法反轉的 migration 就是無法回滾的部署。merge 前先把 `down` 寫好並實際跑過。`down` 還原的是結構，不是資料：刪除欄位之後，它加回來的是一個空欄位，所以要先備份這次刪除會刪掉的內容，並測試能否還原。
 - **回填要分批、避開熱路徑。** 一條掃過幾百萬列的 `UPDATE` 會鎖表；要切塊並節流。
 - **建大型索引時不要阻擋寫入**（例如 Postgres 的 `CREATE INDEX CONCURRENTLY`）。
 - **切換有風險時，用 feature flag 與程式碼解耦**，做法同上方的 Feature Flag 遷移模式。

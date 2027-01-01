@@ -1,6 +1,6 @@
 ---
 name: debugging-and-error-recovery
-description: 引導系統性的根因除錯。Use when tests fail, builds break, behavior doesn't match expectations, or you encounter any unexpected error. Use when you need a systematic approach to finding and fixing the root cause rather than guessing.
+description: 引導系統性的根因除錯。Use when tests fail, builds break, something that worked yesterday broke, behavior doesn't match expectations, or you encounter any unexpected error. Use when you need to figure out what broke and why — a systematic approach to finding and fixing the root cause rather than guessing. Use when asked what broke, why a test started failing, or why code throws, even when the diff, the function, or the stack trace is pasted inline and the cause looks obvious from reading it, so that the cause is named, the fix is minimal, and the reply says how to confirm it.
 ---
 
 # 除錯與錯誤復原
@@ -8,6 +8,8 @@ description: 引導系統性的根因除錯。Use when tests fail, builds break,
 ## 概觀
 
 以結構化分診進行系統性除錯。東西壞掉時，停止加新功能、保留證據，並依循結構化流程找出並修正根因。用猜的只會浪費時間。這份分診檢查清單適用於測試失敗、build 錯誤、runtime bug 與 production 事故。
+
+當證據是由 CLI 擷取或轉換時，套用 `references/shared/agent-first-clis.md` 裡的支援判準，以及不會掩蓋失敗的寫法。
 
 ## 使用時機
 
@@ -72,7 +74,7 @@ description: 引導系統性的根因除錯。Use when tests fail, builds break,
     └── 記錄觀察到的條件，等它再發生時回頭檢視
 ```
 
-測試失敗時：
+測試失敗時（以 npm 為例——請換成該儲存庫自己的測試指令，見 test-driven-development skill 的〈先摸清技術棧〉一節）：
 ```bash
 # 只跑失敗的那個測試
 npm test -- --grep "test name"
@@ -81,7 +83,7 @@ npm test -- --grep "test name"
 npm test -- --verbose
 
 # 隔離執行（排除測試互相污染）
-npm test -- --testPathPattern="specific-file" --runInBand
+npm test -- specific-file --runInBand
 ```
 
 ### 步驟 2：定位（Localize）
@@ -104,9 +106,14 @@ npm test -- --testPathPattern="specific-file" --runInBand
 git bisect start
 git bisect bad                    # 目前的 commit 是壞的
 git bisect good <known-good-sha> # 這個 commit 是好的
-# Git 會 checkout 中間點的 commit；每一步都跑你的測試
-git bisect run npm test -- --grep "failing test"
+# Git 會 checkout 中間點的 commit，並在每一個上面跑這條指令。exit code 0 代表好的，125 代表
+# 「無法測試，跳過」，其他 127 以下（含）的值都代表壞的。
+# 請換成該儲存庫自己的 build 指令與只跑特定測試的指令。
+git bisect run sh -c 'npm run build || exit 125; npm test -- path/to/repro.test.js'
+git bisect reset                  # 回到你開始的地方
 ```
+
+如果重現測試是新寫的，先做 bisect 再 commit 它。未追蹤的檔案在每次 checkout 時都會留在原地；已 commit 的測試則不存在於較舊的 commit 裡，runner 在那裡找不到測試，bisect 就會怪罪加入這個測試的 commit。
 
 ### 步驟 3：化簡（Reduce）
 
@@ -153,7 +160,7 @@ it('finds tasks with special characters in title', async () => {
 
 ### 步驟 6：端對端驗證（Verify End-to-End）
 
-修完後，驗證完整情境：
+修完後，用該儲存庫自己的指令驗證完整情境（以 npm 為例）：
 
 ```bash
 # 跑特定測試

@@ -1,6 +1,6 @@
 {
   "name": "agent-skills-zh-TW",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "description": "Agent Skills 繁體中文版：26 個給 AI coding agent 的正式工程 skill，涵蓋規格、規劃、實作、測試、審查到出貨。",
   "author": {
     "name": "VictorLin",

@@ -1,6 +1,6 @@
 ---
 name: shipping-and-launch
-description: 為正式上線做好準備。適用於準備部署到 production、需要上線前檢查清單、建置監控、規劃分階段發布，或需要回滾策略的時候。Use when preparing to deploy to production. Use when you need a pre-launch checklist, when setting up monitoring, when planning a staged rollout, or when you need a rollback strategy.
+description: 為正式上線做好準備。適用於準備部署到 production、詢問出貨前需要備妥什麼、需要上線前檢查清單、建置監控、規劃分階段發布，或需要回滾策略的時候。Use when preparing to deploy to production, or when asking what needs to be in place before shipping. Use when you need a pre-launch checklist, when setting up monitoring, when planning a staged rollout, or when you need a rollback strategy.
 ---
 
 # 出貨與上線（Shipping and Launch）
@@ -32,7 +32,7 @@ description: 為正式上線做好準備。適用於準備部署到 production�
 ### 資安
 
 - [ ] 程式碼與版本控制中沒有任何 secret
-- [ ] `npm audit` 沒有 critical 或 high 等級的弱點
+- [ ] 該生態系的相依套件稽核（`npm audit`、`pip-audit`、`cargo audit` 等等）沒有 critical 或 high 等級的弱點
 - [ ] 所有面向使用者的 endpoint 都有輸入驗證
 - [ ] 身分驗證（authentication）與授權（authorization）檢查已就位
 - [ ] 資安標頭已設定（CSP、HSTS 等）
@@ -189,7 +189,13 @@ return null;
 
 ```typescript
 // 設定帶回報功能的 error boundary
-class ErrorBoundary extends React.Component {
+class ErrorBoundary extends React.Component<React.PropsWithChildren> {
+  state = { hasError: false };
+
+  static getDerivedStateFromError() {
+    return { hasError: true };
+  }
+
   componentDidCatch(error: Error, info: React.ErrorInfo) {
     // 回報到錯誤追蹤服務
     reportError(error, {
@@ -208,7 +214,9 @@ class ErrorBoundary extends React.Component {
 }
 
 // 伺服器端錯誤回報
-app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
+app.use((err: Error & { status?: number }, req: Request, res: Response, next: NextFunction) => {
+  if (err.status && err.status >= 400 && err.status < 500) return res.status(err.status).json({ error: { code: 'CLIENT_ERROR', message: err.message } });
+
   reportError(err, {
     method: req.method,
     url: req.url,
@@ -235,6 +243,19 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
 6. 確認回滾機制可用（可以的話做一次演練）
 ```
 
+## Error Budget（錯誤預算）發布關卡
+
+服務的 error budget——你的 SLO 容許失敗的請求或時間比例——決定現在出貨安不安全。把它當成客觀的關卡——不是拿來談判的：
+
+```
+預算剩餘 > 20%   →  正常出貨；密切監控
+預算剩餘 0–20%   →  只做慢速發布；不做高風險變更
+預算耗盡         →  凍結功能開發；全力投入可靠性
+預算重置         →  恢復正常步調；把讓預算回復的修正固定下來
+```
+
+canary 期間的高 burn rate（消耗預算的速度快於基準線步調），在上面的發布門檻表中屬於**暫停**訊號——把它和錯誤率升高同等看待。
+
 ## 回滾策略
 
 每一次部署，都要在部署之前準備好回滾方案：
@@ -255,7 +276,7 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
 3. 溝通：通知團隊已回滾
 
 ### 資料庫注意事項
-- Migration [X] 有對應的回滾方式：`npx prisma migrate rollback`
+- Migration [X] 有對應的回滾方式：<驗證過的指令或 runbook 連結>
 - 新功能寫入的資料：[保留 / 清除]
 
 ### 回滾所需時間
@@ -265,10 +286,11 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
 ```
 ## 延伸閱讀
 
-- 每個變更在進入本清單前都必須先通過的全專案 Definition of Done，見 `references/definition-of-done.md`
-- 上線前資安檢查，見 `references/security-checklist.md`
-- 上線前效能檢查清單，見 `references/performance-checklist.md`
-- 上線前無障礙驗證，見 `references/accessibility-checklist.md`
+- 每個變更在進入本清單前都必須先通過的全專案 Definition of Done，見 `references/shared/definition-of-done.md`
+- 上線前資安檢查，見 `references/shared/security-checklist.md`
+- 上線前效能檢查清單，見 `references/shared/performance-checklist.md`
+- 上線前無障礙驗證，見 `references/shared/accessibility-checklist.md`
+- 告警規則與綁定 SLO 的門檻，見 `observability-and-instrumentation`
 
 ## 常見的自我合理化
 
@@ -279,6 +301,7 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
 | 「監控是額外負擔」 | 沒有監控，代表你是從使用者的抱怨、而不是從儀表板發現問題。 |
 | 「監控之後再補」 | 上線前就要加。看不到的東西你無法除錯。 |
 | 「回滾等於承認失敗」 | 回滾是負責任的工程作法。把壞掉的功能硬推出去才是失敗。 |
+| 「錯誤率看起來沒問題，繼續出貨吧」 | 要看 burn rate，不只看目前的錯誤率。消耗預算的速度快於基準線就是暫停訊號，即使個別門檻都是綠燈。 |
 
 ## 警訊
 
@@ -289,6 +312,7 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
 - 部署後的第一個小時沒有人盯著
 - production 環境設定靠記憶而不是靠程式碼管理
 - 「今天是週五下午，上了吧」
+- error budget 已耗盡，功能開發卻照常進行
 
 ## 驗證
 
@@ -308,3 +332,7 @@ app.use((err: Error, req: Request, res: Response, next: NextFunction) => {
 - [ ] 關鍵使用者流程正常運作
 - [ ] 日誌正常流入
 - [ ] 回滾已測試過或確認隨時可用
+
+每個已出貨的服務：
+
+- [ ] 已訂好 error budget 政策：知道預算低於 20% 時、以及耗盡時各該採取什麼行動
