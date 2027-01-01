@@ -71,9 +71,9 @@ jobs:
   quality:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: 'npm'
@@ -118,8 +118,8 @@ jobs:
           --health-retries 5
 
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: 'npm'
@@ -142,8 +142,8 @@ jobs:
   e2e:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with:
           node-version: '22'
           cache: 'npm'
@@ -154,7 +154,7 @@ jobs:
         run: npm run build
       - name: Run E2E tests
         run: npx playwright test
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v6
         if: failure()
         with:
           name: playwright-report
@@ -184,7 +184,7 @@ Agent fixes → pushes → CI runs again
 **關鍵模式：**
 
 ```
-Lint failure → Agent runs `npm run lint --fix` and commits
+Lint failure → Agent runs `npm run lint -- --fix` and commits
 Type error  → Agent reads the error location and fixes the type
 Test failure → Agent follows debugging-and-error-recovery skill
 Build error → Agent checks config and dependencies
@@ -202,9 +202,16 @@ deploy-preview:
   runs-on: ubuntu-latest
   if: github.event_name == 'pull_request'
   steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v6
     - name: Deploy preview
-      run: npx vercel --token=${{ secrets.VERCEL_TOKEN }}
+      env:
+        VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
+        # 指明是哪個專案：全新 checkout 沒有 .vercel 資料夾，而 CLI
+        # 在 runner 上無法詢問。`npx vercel link` 會把這兩個 ID 寫進
+        # 你電腦上的 .vercel/project.json。
+        VERCEL_ORG_ID: ${{ secrets.VERCEL_ORG_ID }}
+        VERCEL_PROJECT_ID: ${{ secrets.VERCEL_PROJECT_ID }}
+      run: npx vercel --token "$VERCEL_TOKEN"
 ```
 
 ### Feature flag
@@ -263,9 +270,14 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Rollback deployment
+        env:
+          VERSION: ${{ inputs.version }}
+          VERCEL_TOKEN: ${{ secrets.VERCEL_TOKEN }}
         run: |
-          # 部署指定的先前版本
-          npx vercel rollback ${{ inputs.version }}
+          # 部署指定的先前版本。輸入值要透過 env 傳入，
+          # 絕不要內插進腳本（shell injection）。runner
+          # 沒有登入 Vercel，所以 CLI 需要明確給它 token。
+          npx vercel rollback "$VERSION" --token "$VERCEL_TOKEN" --yes
 ```
 
 ## 環境管理
@@ -279,6 +291,8 @@ Production secrets  → Stored in deployment platform / vault
 ```
 
 CI 永遠不該持有 production 的機密。CI 測試要用獨立的一組機密。
+
+全新的 worktree 或 CI checkout 不會包含被 gitignore 的 fixture（`.env`、seed 資料、產生的 demo 內容）。要在品質關卡執行之前明確把它們準備好，否則關卡驗證的環境就不是你以為的那一個。
 
 ## CI 之外的自動化
 
@@ -313,7 +327,7 @@ updates:
 ```
 Slow CI pipeline?
 ├── Cache dependencies
-│   └── Use actions/cache or setup-node cache option for node_modules
+│   └── Use the setup-node cache option (or actions/cache) for the package manager cache, not node_modules
 ├── Run jobs in parallel
 │   └── Split lint, typecheck, test, build into separate parallel jobs
 ├── Only run what changed
@@ -332,8 +346,8 @@ jobs:
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: '22', cache: 'npm' }
       - run: npm ci
       - run: npm run lint
@@ -341,8 +355,8 @@ jobs:
   typecheck:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: '22', cache: 'npm' }
       - run: npm ci
       - run: npx tsc --noEmit
@@ -350,8 +364,8 @@ jobs:
   test:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v6
+      - uses: actions/setup-node@v6
         with: { node-version: '22', cache: 'npm' }
       - run: npm ci
       - run: npm test -- --coverage
@@ -361,7 +375,7 @@ jobs:
 
 | 自我合理化 | 現實 |
 |---|---|
-| 「CI 太慢了」 | 去最佳化 pipeline（見下方「CI 最佳化」），不要跳過它。一條 5 分鐘的 pipeline 可以省掉好幾小時的除錯。 |
+| 「CI 太慢了」 | 去最佳化 pipeline（見上方「CI 最佳化」），不要跳過它。一條 5 分鐘的 pipeline 可以省掉好幾小時的除錯。 |
 | 「這變更很小，跳過 CI 吧」 | 再小的變更也會把 build 弄壞。而且對小變更來說 CI 本來就跑得快。 |
 | 「這測試很 flaky，重跑一次就好」 | Flaky 測試會掩蓋真正的 bug，並浪費所有人的時間。去修好 flakiness。 |
 | 「CI 之後再加」 | 沒有 CI 的專案會累積各種壞掉的狀態。第一天就把它建好。 |

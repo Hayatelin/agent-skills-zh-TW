@@ -1,6 +1,6 @@
 ---
 name: code-simplification
-description: 為了可讀性而簡化程式碼。Use when refactoring code for clarity without changing behavior. Use when code works but is harder to read, maintain, or extend than it should be. Use when reviewing code that has accumulated unnecessary complexity.
+description: 為了可讀性而簡化程式碼。Use when refactoring code for clarity without changing behavior. Use when code works but is harder to read, maintain, or extend than it should be. Use when reviewing code that has accumulated unnecessary complexity. Use when asked to simplify, clean up, or reduce the nesting of a function or module that already works, even when the code is pasted inline and nothing else needs to change.
 ---
 
 # Code Simplification
@@ -189,13 +189,13 @@ COMPARE BEFORE AND AFTER:
 ### TypeScript / JavaScript
 
 ```typescript
-// SIMPLIFY: Unnecessary async wrapper
+// SIMPLIFY: Redundant return await
 // Before
 async function getUser(id: string): Promise<User> {
   return await userService.findById(id);
 }
-// After
-function getUser(id: string): Promise<User> {
+// After (keep `async`: without it, a synchronous throw in findById escapes instead of rejecting)
+async function getUser(id: string): Promise<User> {
   return userService.findById(id);
 }
 

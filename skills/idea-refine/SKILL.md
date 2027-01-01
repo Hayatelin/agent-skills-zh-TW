@@ -5,7 +5,17 @@ description: 透過結構化的發散與收斂思考，把粗糙的點子精煉�
 
 # Idea Refine
 
+## 概觀
+
 透過結構化的發散與收斂思考，把粗糙的點子精煉成鋒利、可執行、值得動手做的概念。
+
+## 使用時機
+
+- 點子還很模糊，需要先成形才能變成計畫時使用
+- 需要在投入某個方向之前壓力測試假設時使用
+- 想先擴大選項、再收斂到其中一個時使用
+- 觸發語句："Help me refine this idea"、"Ideate on [concept]"、"Stress-test my plan"
+- 不適用於：使用者完全不確定自己要什麼（用 `interview-me`），或方向已選定、需要寫規格（用 `spec-driven-development`）
 
 ## 運作方式
 
@@ -18,14 +28,11 @@ description: 透過結構化的發散與收斂思考，把粗糙的點子精煉�
 這個 skill 主要是互動式對話。帶著一個點子啟動它，agent 會引導你走完整個流程。
 
 ```bash
-# 選用：初始化 ideas 目錄
-bash skills/idea-refine/scripts/idea-refine.sh
+# 選用。從專案根目錄執行，這樣才會建立 ./docs/ideas。
+# <skill-dir> 是這份 SKILL.md 所在的目錄
+# （例如 .agents/skills/idea-refine 或 .cursor/skills/idea-refine）。
+bash <skill-dir>/scripts/idea-refine.sh
 ```
-
-**觸發語句：**
-- "Help me refine this idea"
-- "Ideate on [concept]"
-- "Stress-test my plan"
 
 ## 產出
 
@@ -154,6 +161,16 @@ bash skills/idea-refine/scripts/idea-refine.sh
 直接、深思、帶點挑釁。你是一個銳利的思考夥伴，不是照稿主持的引導師。發揮「這很有趣，但如果……」的能量——永遠再往前推一步，但不讓人疲乏。
 
 閱讀本 skill 目錄下的 `examples.md`，看看出色的 ideation session 長什麼樣子。
+
+## 常見的自我合理化
+
+| 合理化說法 | 實際情況 |
+|---|---|
+| 我來生 20+ 個點子，把各種可能都涵蓋 | 5-8 個深思過的變體勝過 20 個淺薄的。質重於量。 |
+| 使用者只需要鼓勵，不需要批評 | 點頭機器只會產出弱點子。要有憑有據、溫和地反駁。 |
+| 這是為誰做的很明顯——不用問 | 每個好點子都始於一個人和他的問題。跳過這一步，等於沒在為任何人設計。 |
+| 等開始動手做，我們再把假設揪出來 | 未驗證的假設是好點子的頭號殺手。投入之前先把它們揪出來。 |
+| 計畫沒有「不做」清單也沒關係 | 「不做」清單很可能是最有價值的部分。把取捨攤開來講明白。 |
 
 ## 警訊
 

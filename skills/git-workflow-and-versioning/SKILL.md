@@ -1,6 +1,6 @@
 ---
 name: git-workflow-and-versioning
-description: 建立有紀律的 git 工作流程。任何程式碼變更都適用。適用於 commit、開分支、解衝突，或需要把工作組織成多條平行進行的工作流時。也適用於發版、決定語意化版本號要跳哪一級、打 tag 或撰寫 changelog。Use when making any code change. Use when committing, branching, resolving conflicts, or when you need to organize work across multiple parallel streams. Use when cutting a release, choosing a semantic version bump, tagging, or writing a changelog.
+description: 建立有紀律的 git 工作流程。任何程式碼變更都適用。適用於 commit、開分支、解衝突、把凌亂工作目錄裡未 commit 的成果拆成乾淨的原子化 commit、開啟或審查 pull request（PR）、push 到遠端，或需要把工作組織成多條平行進行的工作流時。也適用於發版、決定語意化版本號要跳哪一級、打 tag 或撰寫 changelog。被要求為某個變更撰寫 commit 訊息或 changelog 條目，或把一個變更拆成多個 commit 時也適用，即使 diff 是直接貼在對話裡、訊息看起來照著寫就好。Use when making any code change. Use when committing, branching, resolving conflicts, splitting uncommitted work in a messy working tree into clean atomic commits, opening or reviewing a pull request (PR), pushing to a remote, or when you need to organize work across multiple parallel streams. Use when cutting a release, choosing a semantic version bump, tagging, or writing a changelog. Use when asked to write a commit message or a changelog entry for a change, or to split a change into commits, even when the diff is pasted inline and the message seems easy to write from it.
 ---
 
 # Git 工作流程與版本管理
@@ -149,9 +149,12 @@ refactor/<short-description>  → refactor/auth-module
 要讓多個 AI agent 平行工作，用 git worktree 同時跑多個分支：
 
 ```bash
-# 為 feature branch 建立 worktree
-git worktree add ../project-feature-a feature/task-creation
-git worktree add ../project-feature-b feature/user-settings
+# 建立 worktree，並各自開新的 feature branch
+git worktree add -b feature/task-creation ../project-feature-a
+git worktree add -b feature/user-settings ../project-feature-b
+
+# 若是既有的分支，路徑要放在前面：
+# git worktree add ../project-feature-a feature/task-creation
 
 # 每個 worktree 是一個獨立目錄，各自掛著自己的分支
 # 多個 agent 可以平行工作互不干擾
@@ -210,14 +213,16 @@ POTENTIAL CONCERNS:
 
 ## Commit 前檢查
 
+當 status、diff 與歷史輸出是要給機器讀取時，使用 `references/shared/agent-first-clis.md` 裡穩定的 Git 格式與安全邊界。
+
 每次 commit 之前：
 
 ```bash
 # 1. 檢查你即將 commit 的內容
 git diff --staged
 
-# 2. 確保沒有機密資訊
-git diff --staged | grep -i "password\|secret\|api_key\|token"
+# 2. 確保沒有機密資訊（只列出符合的檔名——只要有任何輸出，就要檢查那些檔案）
+git diff --staged -i -G'password|secret|api_key|token' --name-only
 
 # 3. 跑測試
 npm test

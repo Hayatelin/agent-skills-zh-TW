@@ -1,6 +1,6 @@
 ---
 name: test-driven-development
-description: 以測試驅動開發。Use when implementing any logic, fixing any bug, or changing any behavior. Use when you need to prove that code works, when a bug report arrives, or when you're about to modify existing functionality.
+description: 以 red-green-refactor 循環，用測試驅動開發。Use when implementing any logic, fixing any bug, or changing any behavior. Use when you need to prove that code works, when a bug report arrives, or when you're about to modify existing functionality. Use when asked to add tests to a function, fix a bug in it or change its behavior, even when the code is pasted inline, the request does not mention tests and the answer looks obvious from reading it. 這個 skill 先寫會失敗的測試，再改函式，絕不只交出改動。
 ---
 
 # Test-Driven Development
@@ -27,11 +27,11 @@ TDD 的循環是通用的；指令則不是。寫第一個測試之前，先搞�
 
 - **語言與 build 系統**——`package.json`、`pom.xml`/`build.gradle`、`pyproject.toml`、`go.mod`、`Cargo.toml`、`Gemfile`、`Makefile`
 - **簽入儲存庫的 wrapper**——優先用 `./gradlew`、`./mvnw`、`make test` 或 repo 內的腳本，而不是全域安裝的工具
-- **測試框架與設定**——以及它怎麼只跑單一個聚焦的測試、怎麼跑整個測試套件
+- **測試框架與設定**——以及它怎麼只跑單一個測試、怎麼跑整個測試套件
 - **既有慣例**——測試放哪裡、檔案怎麼命名、鄰近的測試遵循什麼模式
-- **文件裡的指令**——README、CONTRIBUTING 與 CI workflow 會顯示真正把關 merge 的那些指令
+- **文件裡的指令與測試政策**——查看儲存庫的指示文件（例如 `AGENTS.md`、README 與 CONTRIBUTING）以及 CI workflow，確認會跑哪些檢查、什麼時候跑
 
-迴圈進行中用該儲存庫的「單一測試」指令，完成前則跑它的「完整套件」指令。絕不要預設成 `npm test` 之類的東西——Gradle、Cargo 或 pytest 專案都有各自的對應寫法。
+迴圈進行中用該儲存庫的「單一測試」指令。什麼時候跑完整套件，遵循該儲存庫的測試政策，並用它自己的測試指令。政策沒有指明時機時，就在完成前跑完整套件。如果完整套件延後到 CI 執行，或要等明確要求才跑，就回報跑了哪些針對性檢查，以及完整套件為什麼延後。絕不要預設成 `npm test` 之類的東西——Gradle、Cargo 或 pytest 專案都有各自的對應寫法。
 
 底下的範例用 TypeScript 示意；只要你摸清了專案自己的工具鏈，這套流程在任何語言都一樣。
 
@@ -113,7 +113,7 @@ Bug report arrives
   Test PASSES (proving the fix works)
        │
        ▼
-  Run full test suite (no regressions)
+  Check for regressions per the repository's test policy
 ```
 
 **範例：**
@@ -210,18 +210,18 @@ it('calls db.query with ORDER BY created_at DESC', async () => {
 
 ### 測試裡 DAMP 優先於 DRY
 
-在 production 程式碼裡，DRY（Don't Repeat Yourself）通常是對的。但在測試裡，**DAMP（Descriptive And Meaningful Phrases，描述性且有意義的敘述）**更好。一個測試應該讀起來像規格——每個測試都要能自己講完一個完整故事，不必讓讀者去追共用 helper。
+在 production 程式碼裡，DRY（Don't Repeat Yourself）通常是對的。但在測試裡，**DAMP（Descriptive And Meaningful Phrases，描述性且有意義的敘述）** 更好。一個測試應該讀起來像規格——每個測試都要能自己講完一個完整故事，不必讓讀者去追共用 helper。
 
 ```typescript
 // DAMP: 每個測試都自成一體、可讀
-it('rejects tasks with empty titles', () => {
+it('rejects tasks with empty titles', async () => {
   const input = { title: '', assignee: 'user-1' };
-  expect(() => createTask(input)).toThrow('Title is required');
+  await expect(createTask(input)).rejects.toThrow('Title is required');
 });
 
-it('trims whitespace from titles', () => {
+it('trims whitespace from titles', async () => {
   const input = { title: '  Buy groceries  ', assignee: 'user-1' };
-  const task = createTask(input);
+  const task = await createTask(input);
   expect(task.title).toBe('Buy groceries');
 });
 
@@ -245,12 +245,14 @@ Preference order (most to least preferred):
 
 **只在以下情況用 mock：** 真實實作太慢、非決定性，或帶有你無法控制的副作用（外部 API、寄信）。過度 mock 會造出「測試全綠但 production 掛掉」的局面。
 
+對於當機或 rollback 行為，要實際走過真正的邊界：注入的例外不等於 process 終止，mock 出來的 transaction 呼叫也不等於資料庫 rollback。
+
 ### 使用 Arrange-Act-Assert 模式
 
 ```typescript
-it('marks overdue tasks when deadline has passed', () => {
+it('marks overdue tasks when deadline has passed', async () => {
   // Arrange: 建立測試情境
-  const task = createTask({
+  const task = await createTask({
     title: 'Test',
     deadline: new Date('2025-01-01'),
   });
@@ -272,10 +274,10 @@ it('trims whitespace from titles', () => { ... });
 it('enforces maximum title length', () => { ... });
 
 // Bad: 全部塞在一個測試裡
-it('validates titles correctly', () => {
-  expect(() => createTask({ title: '' })).toThrow();
-  expect(createTask({ title: '  hello  ' }).title).toBe('hello');
-  expect(() => createTask({ title: 'a'.repeat(256) })).toThrow();
+it('validates titles correctly', async () => {
+  await expect(createTask({ title: '' })).rejects.toThrow();
+  expect((await createTask({ title: '  hello  ' })).title).toBe('hello');
+  await expect(createTask({ title: 'a'.repeat(256) })).rejects.toThrow();
 });
 ```
 
@@ -358,7 +360,7 @@ then verifies the test passes.
 
 ## 延伸閱讀
 
-想看示範這些原則的 JavaScript/TypeScript 測試模式——Jest、React Testing Library、Supertest、Playwright——見 `references/testing-patterns.md`。原則可以套用到任何生態系；那份文件裡的語法與工具則是 JS/TS 專屬的。
+想看示範這些原則的 JavaScript/TypeScript 測試模式——Jest、React Testing Library、Supertest、Playwright——見 `references/shared/testing-patterns.md`。原則可以套用到任何生態系；那份文件裡的語法與工具則是 JS/TS 專屬的。
 
 ## 常見的自我合理化
 
@@ -389,7 +391,7 @@ then verifies the test passes.
 完成任何實作之後：
 
 - [ ] 每個新行為都有對應的測試
-- [ ] 完整測試套件通過，且是用該儲存庫自己的測試指令跑的（`npm test`、`./gradlew test`、`pytest`、`go test ./...` 等等）
+- [ ] 該在本機跑完整測試套件時，用該儲存庫的測試指令跑且通過。依政策延後時，驗證報告要列出跑了哪些針對性檢查，以及延後的原因
 - [ ] 修 bug 有附上「修之前會失敗」的重現測試
 - [ ] 測試名稱描述了被驗證的行為
 - [ ] 沒有任何測試被 skip 或停用

@@ -1,6 +1,6 @@
 ---
 name: code-review-and-quality
-description: 執行多面向的 code review。Use before merging any change. Use when reviewing code written by yourself, another agent, or a human. Use when you need to assess code quality across multiple dimensions before it enters the main branch.
+description: 執行多面向的 code review。Use before merging any change. Use when reviewing code written by yourself, another agent, or a human. Use when you need to assess code quality across multiple dimensions before it enters the main branch. Use when asked to review a diff or a pull request, even when the diff is pasted inline and the review looks quick to do from reading it.
 ---
 
 # Code Review and Quality
@@ -161,6 +161,8 @@ description: 執行多面向的 code review。Use before merging any change. Use
 - Would the tests catch a regression if the code changed?
 ```
 
+最後一個問題要用實驗回答，不是用讀的。把這次變更加入的某個條件反轉（拿掉一個否定、把 `&&` 換成 `||`），跑一遍測試套件，再用備份還原該檔案。變異（mutation）之後仍然全綠，就是一項發現：指出缺了哪個測試案例。若要整個專案的 mutation score，見 `constraint-driven-development`。
+
 ### 步驟 3：再看實作
 
 帶著五個面向逐段走過程式碼：
@@ -175,6 +177,8 @@ For each file changed:
 ```
 
 ### 步驟 4：把發現分類
+
+回報一項發現之前，先對照會觸及這段變更程式碼的呼叫端、guard 與測試；如果它們排除了這個問題，就捨棄這項發現。base 裡本來就存在的缺陷，要和這次變更引入的 regression 分開標示。零項發現是有效的結果；不要硬編一個出來。
 
 每則留言都標上嚴重度，讓作者知道哪些必須改、哪些是選配：
 
@@ -201,6 +205,8 @@ For each file changed:
 - Are there screenshots for UI changes?
 - Is there a before/after comparison?
 ```
+
+自己跑測試或探測之前，先確認 checkout 是乾淨的，而且位在受 review 的 ref 上（`git status --short` 沒有輸出，且 `git rev-parse HEAD` 與 PR head 相符），並在 review 中寫明是哪個 ref。工作副本裡可能有另一個 session 留下的未 commit 修改，所以從中得到的證據，描述的可能是不在這次變更裡的程式碼。
 
 ## 多模型 review 模式
 
@@ -348,8 +354,9 @@ code review 有一部分就是相依套件的 review：
 ```
 ## 延伸閱讀
 
-- 詳細的安全性 review 指引，見 `references/security-checklist.md`
-- 效能 review 的檢查項目，見 `references/performance-checklist.md`
+- 如何選擇可解析、非互動的靜態分析指令，見 `references/shared/agent-first-clis.md`
+- 詳細的安全性 review 指引，見 `references/shared/security-checklist.md`
+- 效能 review 的檢查項目，見 `references/shared/performance-checklist.md`
 
 ## 常見的自我合理化
 

@@ -1,6 +1,6 @@
 ---
 name: incremental-implementation
-description: 以增量方式交付變更。Use when implementing any feature or change that touches more than one file. Use when you're about to write a large amount of code at once, or when a task feels too big to land in one step.
+description: 以薄而可驗證的切片，增量交付變更。Use when implementing any feature or change that touches more than one file, or when picking up the next task from a plan. Use when rolling a change out behind a feature flag, when you're about to write a large amount of code at once, or when a task feels too big to land in one step.
 ---
 
 # 增量式實作
@@ -16,7 +16,7 @@ description: 以增量方式交付變更。Use when implementing any feature or 
 - 重構既有程式碼
 - 任何你忍不住想在跑測試前一口氣寫超過約 100 行程式碼的時候
 
-**不適用時機：**單一檔案、單一函式、範圍本來就已經最小的變更。
+**不適用時機：** 單一檔案、單一函式、範圍本來就已經最小的變更。
 
 ## 增量循環
 
@@ -136,9 +136,9 @@ NOTICED BUT NOT TOUCHING:
 
 每個增量只改一件邏輯上的事。不要混雜關注點：
 
-**壞例子：**一個 commit 同時新增元件、重構既有元件、又更新 build 設定。
+**壞例子：** 一個 commit 同時新增元件、重構既有元件、又更新 build 設定。
 
-**好例子：**三個獨立的 commit——一個變更一個。
+**好例子：** 三個獨立的 commit——一個變更一個。
 
 ### 規則 2：保持可編譯
 
@@ -190,7 +190,7 @@ export function createTask(data: TaskInput, options?: { notify?: boolean }) {
 先只做資料庫 schema 變更和 API endpoint。
 先不要動 UI——那是下一個增量的事。
 
-實作完成後，執行 `npm test` 和 `npm run build`
+實作完成後，執行這個儲存庫的測試與 build 指令，
 確認沒有東西壞掉。」
 ```
 
@@ -198,17 +198,17 @@ export function createTask(data: TaskInput, options?: { notify?: boolean }) {
 
 ## 增量檢查清單
 
-每完成一個增量，確認：
+每完成一個增量，用該儲存庫自己的指令確認（見 test-driven-development skill 的〈先摸清技術棧〉一節）：
 
 - [ ] 這次變更只做一件事，而且做完整
-- [ ] 所有既有測試仍然通過（`npm test`）
-- [ ] Build 成功（`npm run build`）
-- [ ] 型別檢查通過（`npx tsc --noEmit`）
-- [ ] Linting 通過（`npm run lint`）
+- [ ] 所有既有測試仍然通過（該儲存庫的測試指令：`npm test`、`./gradlew test`、`pytest` 等等）
+- [ ] Build 成功（該儲存庫的 build 指令）
+- [ ] 型別檢查通過，前提是該技術棧有型別檢查（`npx tsc --noEmit`、`mypy` 等等）
+- [ ] Linting 通過（該儲存庫的 lint 指令）
 - [ ] 新功能如預期運作
 - [ ] 變更已用描述清楚的訊息 commit
 
-**注意：**每個驗證指令，在變更可能影響它時才執行。成功跑過一次之後，除非程式碼又改了，不要重複同一個指令——對沒變的程式碼重跑不會帶來任何新資訊。
+**注意：** 每個驗證指令，在變更可能影響它時才執行。成功跑過一次之後，除非程式碼又改了，不要重複同一個指令——對沒變的程式碼重跑不會帶來任何新資訊。
 
 ## 常見的自我合理化
 
@@ -246,4 +246,4 @@ export function createTask(data: TaskInput, options?: { notify?: boolean }) {
 
 ## 延伸閱讀
 
-逐增量驗證是局部檢查。在宣告任務完成之前，還要以全專案的 Definition of Done 作最終把關——那是每個增量無論任務為何都必須達到的固定標準。見 `references/definition-of-done.md`。
+逐增量驗證是局部檢查。在宣告任務完成之前，還要以全專案的 Definition of Done 作最終把關——那是每個增量無論任務為何都必須達到的固定標準。見 `references/shared/definition-of-done.md`。

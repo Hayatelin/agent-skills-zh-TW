@@ -1,6 +1,6 @@
 ---
 name: doubt-driven-development
-description: 讓每個非平凡的決策在定案前，都先經過一次 fresh-context 的對抗性審查。Use when correctness matters more than speed, when working in unfamiliar code, when stakes are high (production, security-sensitive logic, irreversible operations), or any time a confident output would be cheaper to verify now than to debug later.
+description: 讓每個非平凡的決策在定案前，都先經過一次 fresh-context 的對抗性審查。Use when you want every assumption cross-examined before proceeding, when stress-testing a plan for hidden failure modes, when correctness matters more than speed, when working in unfamiliar code, when stakes are high (production auth, security-sensitive logic, a high-stakes migration, irreversible operations), or any time a confident output would be cheaper to verify now than to debug later.
 ---
 
 # 懷疑驅動開發（Doubt-Driven Development）
@@ -43,7 +43,7 @@ description: 讓每個非平凡的決策在定案前，都先經過一次 fresh-
 
 本 skill 是為**主 session 的 orchestrator**設計的——在那裡，步驟 3（DOUBT，詳見下文）才能生出一個 fresh-context 的審查者。
 
-- **不要把本 skill 加進任何 persona 的 `skills:` frontmatter。** persona 一旦執行步驟 3，就會再生出另一個 persona——這正是 `references/orchestration-patterns.md` 明文禁止的 orchestration 反模式（「persona 不得呼叫其他 persona」）。
+- **不要把本 skill 加進任何 persona 的 `skills:` frontmatter。** persona 一旦執行步驟 3，就會再生出另一個 persona——這正是 `references/shared/orchestration-patterns.md` 明文禁止的 orchestration 反模式（「persona 不得呼叫其他 persona」）。
 - **如果你發現自己是在 subagent context 裡套用本 skill**（Claude Code 禁止巢狀 subagent 生成）：首選做法是向使用者說明懷疑驅動無法在巢狀環境執行，交回主 session 處理。萬不得已才用降級的自我提問備案——把 ARTIFACT + CONTRACT 重寫成一個全新的 self-prompt，與你先前的推理做出強硬的心理分隔，然後走完步驟 1–5。這**不是** fresh-context 審查（你的 context 還跟著你），所以要把結果標註為降級，只要聯絡得上使用者就優先升級處理。
 
 ## 流程
@@ -81,6 +81,8 @@ fresh-context 審查者需要的是 **artifact** 和 **contract**，不是你的
 - 斷言：主張本身，加上據稱支持它的證據（與步驟 1 的 CLAIM 區塊保持區隔——後者是 orchestrator 受檢驗的假說）
 
 剝掉你的推理。如果你交出去的是結論，收回來的就是對你結論的背書。這個單位必須小到審查者一次讀完就能整個放進腦中——如果是 500 行的 PR，先拆解。
+
+剝掉的是推理，不是證據：如果有呼叫端、guard 或測試與主張相矛盾，就把它納入這個單位。
 
 ### 步驟 3：DOUBT——呼叫 fresh-context 審查者
 
@@ -226,7 +228,7 @@ fresh 的審查者可能因為缺乏 context 而出錯。不要只因為它「fr
 - **`source-driven-development`**：SDD 對照官方文件驗證*關於框架的事實*。懷疑驅動驗證*你對 artifact 的推理*。SDD 確認 API 存在；懷疑驅動確認你在 contract 之下用得正確。
 - **`test-driven-development`**：TDD 的 RED 步驟就是具體化的懷疑——一個失敗的測試就是一次反證嘗試。當 TDD 適用時，那個失敗的測試*就是*行為性主張的懷疑步驟。
 - **`debugging-and-error-recovery`**：當審查者找出真實的失敗模式時，切入除錯 skill 進行定位與修正。
-- **repo 的 orchestration 規則**（`references/orchestration-patterns.md`）：本 skill 從主 session 進行 orchestration。persona 呼叫另一個 persona 是反模式 B——見上方「載入限制」。
+- **repo 的 orchestration 規則**（`references/shared/orchestration-patterns.md`）：本 skill 從主 session 進行 orchestration。persona 呼叫另一個 persona 是反模式 B——見上方「載入限制」。
 
 ## 驗證
 
